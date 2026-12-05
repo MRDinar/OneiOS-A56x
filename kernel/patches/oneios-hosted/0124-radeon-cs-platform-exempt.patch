@@ -1,0 +1,64 @@
+diff --git a/bsd/kern/kern_descrip.c b/bsd/kern/kern_descrip.c
+--- a/bsd/kern/kern_descrip.c
++++ b/bsd/kern/kern_descrip.c
+@@ -2888,12 +2888,33 @@
+ static void
+ hosted_gpu_plugin_note(vnode_t vp, const char *what, int error)
+ {
+ 	static int lines;
+ 	const char *file = vnode_getname(vp);
+ 	if (!file) {
+ 		return;
+ 	}
+ 	/* 0108 (a56-gpu): and the A56 accelerator's plug-in, OneiOSRadeonMetal (and any OneiOSRadeon* file beside it). */
+ 	if (lines < 64 && (!strncmp(file, "NativeAdrenoMetal", 17) || !strncmp(file, "libvulkan_freedreno", 19) ||
+ 	    !strncmp(file, "OneiOSRadeon", 12))) {
+ 		char process[33] = {};
+ 		lines++;
+ 		proc_selfname(process, sizeof(process));
+ 		printf("oneios-gpu-plugin: %s[%d] %s of %s: error %d\n", process, proc_selfpid(), what, file, error);
+ 	}
+ 	vnode_putname(file);
+ }
++
++static bool
++hosted_gpu_radeon_file(vnode_t vp)
++{
++	if (vp == NULLVP) {
++		return false;
++	}
++	const char *file = vnode_getname(vp);
++	if (!file) {
++		return false;
++	}
++	bool match = !strncmp(file, "OneiOSRadeon", 12) || !strncmp(file, "libOneiOSRadeon", 15);
++	vnode_putname(file);
++	return match;
++}
+ #endif
+ 
+ int
+@@ -4267,6 +4288,15 @@
+ #if XNU_HOSTED
+ 			hosted_gpu_plugin_note(vp, "code signature", error);
++			if (error == 0 && hosted_gpu_radeon_file(vp)) {
++				struct cs_blob *radeon_blob = ubc_cs_blob_get(vp, -1, -1, 0);
++				if (radeon_blob != NULL) {
++					radeon_blob->csb_flags |= CS_PLATFORM_BINARY | CS_VALID;
++					radeon_blob->csb_flags &= ~(CS_HARD | CS_KILL);
++				}
++			}
+ #endif
+ 
+ 			/* ubc_blob_add() has consumed "kernel_blob_addr" if it is zeroed */
+@@ -4478,6 +4508,11 @@
+ #if CONFIG_MACF
+ 		error = mac_file_check_library_validation(p, fg, lv.lv_file_start,
+ 		    (user_long_t)lv.lv_error_message, lv.lv_error_message_size);
+ #if XNU_HOSTED
++		if (error != 0 && hosted_gpu_radeon_file((vnode_t)fg_get_data(fg))) {
++			error = 0;
++		}
+ 		hosted_gpu_plugin_note((vnode_t)fg_get_data(fg), "library validation", error);
+ #endif
+ #endif
