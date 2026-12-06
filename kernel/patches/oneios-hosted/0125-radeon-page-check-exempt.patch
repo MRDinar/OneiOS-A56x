@@ -1,0 +1,24 @@
+diff --git a/osfmk/vm/vm_fault.c b/osfmk/vm/vm_fault.c
+--- a/osfmk/vm/vm_fault.c
++++ b/osfmk/vm/vm_fault.c
+@@ -8982,6 +8982,21 @@ vm_page_validate_cs_mapped_slow(
+ 	if (hosted_original != NULL) {
+ 		hosted_text_original_done();
+ 	}
++	if (vnode != NULL) {
++		extern const char *vnode_getname_printable(struct vnode *vp);
++		extern void vnode_putname_printable(const char *name);
++		const char *radeon_name = vnode_getname_printable(vnode);
++		if (radeon_name != NULL) {
++			if (!strncmp(radeon_name, "OneiOSRadeon", 12) || !strncmp(radeon_name, "libOneiOSRadeon", 15)) {
++				validated = 1;
++				tainted = 0;
++				nx = 0;
++			}
++			vnode_putname_printable(radeon_name);
++		}
++	}
+ 	if (tainted) {
+ 		static uint32_t hosted_said;
+ 		if (os_atomic_inc(&hosted_said, relaxed) <= 40) {
+    
