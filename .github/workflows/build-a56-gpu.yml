@@ -1,0 +1,77 @@
+name: Build A56 GPU test candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            bison build-essential clang cmake curl flex git libblocksruntime-dev \
+            llvm meson ninja-build pkg-config p7zip-full python3-mako python3-yaml \
+            rustc cargo unzip zstd
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install xtool
+        run: cargo install --locked xtool
+
+      - name: Install the iOS SDK from Xcode
+        env:
+          IOS_XCODE_XIP_URL: ${{ secrets.IOS_XCODE_XIP_URL }}
+        run: |
+          if [ -z "$IOS_XCODE_XIP_URL" ]; then
+            echo "Configure the IOS_XCODE_XIP_URL Actions secret with a downloadable Xcode .xip URL." >&2
+            exit 1
+          fi
+          xip="$RUNNER_TEMP/Xcode.xip"
+          curl --fail --location --silent --show-error "$IOS_XCODE_XIP_URL" --output "$xip"
+          xtool sdk install "$xip"
+          rm -f "$xip"
+
+      - name: Build the OneiOS tool
+        run: cargo build --release --manifest-path tools/oneios-tool/Cargo.toml
+
+      - name: Build the iOS linker
+        run: scripts/setup/ios-toolchain.sh --ld
+
+      - name: Fetch pinned Mesa and 20F66 stubs
+        run: |
+          scripts/setup/get-references.sh mesa-droidvm
+          test "$(git -C external/mesa-droidvm rev-parse HEAD)" = cecc0e96d7193c72356a31abb0cc589e4fc0415e
+          tool=tools/oneios-tool/target/release/oneios-tool
+          profile=profiles/ios-16.5-a56.toml
+          "$tool" image fetch "$profile" inputs/20F66 --only systemos -j 8
+          "$tool" image apfs-copy inputs/20F66/096-04666-078.dmg \
+            System/Library/Caches/com.apple.dyld out/ios16-cache
+          "$tool" ios tbds --cache out/ios16-cache --out out/ios16-tbd
+          test -s out/ios16-tbd/usr/lib/libSystem.B.tbd
+
+      - name: Check and build the Xclipse candidate
+        run: |
+          git -C external/mesa-droidvm apply --check \
+            "$GITHUB_WORKSPACE/userland/metal-amd/patches/mesa/0008-debug-es3-version.patch"
+          bash userland/metal-amd/build-test-candidate.sh build out/a56-gpu-test
+          bash userland/metal-amd/build-test-candidate.sh verify out/a56-gpu-test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a56-gpu-test-candidate
+          path: |
+            out/a56-gpu-test/OneiOSRadeonMetal.gpuaddon
+            out/a56-gpu-test/OneiOSRadeonMetal.gpuaddon.cdhashes
+            out/a56-gpu-test/OneiOSRadeonGL.bundle/
+            out/a56-gpu-test/SOURCE.txt
+            out/a56-gpu-test/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

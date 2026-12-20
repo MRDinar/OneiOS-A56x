@@ -84,6 +84,7 @@ cp "$METAL_AMD_OUT/OneiOSRadeonMetal.gpuaddon" "$METAL_AMD_OUT/OneiOSRadeonMetal
   printf 'kind=test-only\nguest=%s\ncommit=%s\narch=arm64\n' "$target" "$commit"
   printf 'mesa=%s\n' "$(git -C "$METAL_AMD_OUT/mesa" rev-parse HEAD)"
   printf 'radeonsi_patch_sha256=%s\n' "$(checksum "$builder/patches/mesa/0005-oneios-radeonsi-screen.patch" | cut -d' ' -f1)"
+  printf 'debug_es3_patch_sha256=%s\n' "$(checksum "$builder/patches/mesa/0008-debug-es3-version.patch" | cut -d' ' -f1)"
 } > "$dest/SOURCE.txt"
 ( cd "$dest"; checksum "${payload[@]}" > SHA256SUMS )
 verify "$dest"

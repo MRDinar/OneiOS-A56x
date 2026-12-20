@@ -20,13 +20,21 @@ IOS_TBD="$PWD/out/ios16-tbd" \
 bash userland/metal-amd/build-test-candidate.sh verify out/xclipse-20F66-test
 ~~~
 
+The manual [A56 GPU workflow](../.github/workflows/build-a56-gpu.yml) runs the
+same build on `ubuntu-24.04`. It requires the Actions secret
+`IOS_XCODE_XIP_URL`, a downloadable Xcode `.xip` URL for `xtool sdk install`;
+the workflow fetches the 20F66 SystemOS member and derives the stubs locally.
+Only the test candidate files are uploaded as an artifact; Apple-derived inputs
+and the SDK remain in ignored or temporary build paths.
+
 This builds both arm64 Metal and GL plug-ins from the same pinned RadeonSI
 source, uses the existing signing and Mach-O checks, and assembles a combined
 sidecar and matching CDHash list. The output includes the exact OneiOS commit,
-Mesa commit, #155 patch digest and a SHA-256 manifest. Verification checks
-target and file integrity; it is not a signature attestation or a phone test.
-CI runs a host-only fixture for those integrity checks; it does not build or
-sign the guest binaries.
+Mesa commit, #155 and ES 3.0 diagnostic patch digests, and a SHA-256 manifest.
+Verification checks target and file integrity; it is not a signature
+attestation or a phone test. CI runs a host-only fixture for those integrity
+checks; it does not build or sign the guest binaries. The manual workflow
+above builds and signs them but does not phone-test them.
 
 Use only on a matching **iPhone10,3 / 20F66** test install. Keep the known-good
 Metal/GL pair and its sidecar for rollback. Compare the same image, kernel and
