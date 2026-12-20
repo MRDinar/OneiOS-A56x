@@ -2532,6 +2532,12 @@ no GPU: its device open says so (a56-gpu.md section 4). Built from `out/metal-am
 `libOneiOSRadeonAir.dylib` 16,912,464 bytes with radeonsi, both Mach-Os PASS (175 and 206 imports bound), the
 gpuaddon 5 files, 3,844,888 bytes. No image places it yet, and nothing of it has run in iOS.
 
+The manual [Xclipse test-candidate workflow](xclipse-test-candidate.md) builds
+the Metal and GL candidates on `ubuntu-24.04`, using the pinned Mesa patch
+series and locally generated 20F66 stubs. It requires the Actions secret
+`IOS_XCODE_XIP_URL` for `xtool sdk install`; the workflow artifact contains
+candidate binaries only, not the SDK, stubs, or Apple images.
+
 ### The Galaxy A56's OpenGL ES (iOS 16.5, `userland/metal-amd/gl`)
 
 NegroniGL (iOSPlus10) ported: Mesa's GLES over the A56's radeonsi as the GL plug-in iOS's OpenGLES loads, so that
